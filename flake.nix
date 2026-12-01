@@ -7,10 +7,6 @@
     url = "github:Mic92/flakelet";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  inputs.treefmt-nix = {
-    url = "github:numtide/treefmt-nix";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
 
   outputs =
     inputs@{
@@ -18,7 +14,6 @@
       nixpkgs,
       crane,
       flakelet,
-      treefmt-nix,
     }:
     let
       systems = [
@@ -26,7 +21,7 @@
         "aarch64-linux"
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
-      treefmtFor = pkgs: treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix;
+      treefmtFor = pkgs: pkgs.treefmt.withConfig ./nix/treefmt.nix;
     in
     {
       packages = forAllSystems (pkgs: {
@@ -34,7 +29,7 @@
         flakelet-push = pkgs.callPackage ./nix/flakelet-push.nix { };
       });
 
-      formatter = forAllSystems (pkgs: (treefmtFor pkgs).config.build.wrapper);
+      formatter = forAllSystems treefmtFor;
 
       flakelets.default = import ./nix/flakelet.nix crane;
       flakelets.agent = import ./nix/flakelet-agent.nix crane;
@@ -51,7 +46,7 @@
         in
         {
           package = self.packages.${system}.default;
-          treefmt = (treefmtFor pkgs).config.build.check self;
+          treefmt = (treefmtFor pkgs).check self;
           flake-inputs = pkgs.linkFarm "flake-inputs" (
             nixpkgs.lib.mapAttrsToList (name: i: {
               inherit name;
@@ -72,7 +67,7 @@
             rustfmt
             clippy
             rust-analyzer
-            (treefmtFor pkgs).config.build.wrapper
+            (treefmtFor pkgs)
           ];
         };
       });
